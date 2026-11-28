@@ -142,7 +142,7 @@ Item {
                 color: Theme.textTertiary
             }
 
-            // 4 Grid Action Tiles: Lock, Sleep, Restart, Shut Down
+            // 5 Action Tiles: Lock, Sleep, Log Out, Restart, Shut Down
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.px(8)
@@ -243,7 +243,55 @@ Item {
                     }
                 }
 
-                // 3. Restart
+                // 3. Log Out
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.px(64)
+                    radius: Theme.corner(12)
+                    color: logoutMouse.containsMouse ? Theme.cardSurfaceHover : Theme.overlay(0.05)
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        spacing: Theme.px(4)
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: Theme.px(28)
+                            Layout.preferredHeight: Theme.px(28)
+                            radius: Theme.px(14)
+                            color: Qt.rgba(191/255, 90/255, 242/255, 0.2)
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                name: "logout"
+                                size: Theme.px(14)
+                                color: Theme.accentPurple
+                            }
+                        }
+
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Log Out"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontPx(11)
+                            font.weight: Font.Medium
+                            color: Theme.textPrimary
+                        }
+                    }
+
+                    MouseArea {
+                        id: logoutMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            PowerService.logout();
+                            root.requestClose();
+                        }
+                    }
+                }
+
+                // 4. Restart
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.px(64)
@@ -291,7 +339,7 @@ Item {
                     }
                 }
 
-                // 4. Shut Down
+                // 5. Shut Down
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Theme.px(64)

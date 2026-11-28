@@ -332,6 +332,7 @@ var POWER_ACTIONS = [
     { "kind": "action", "id": "settings", "name": "Settings", "icon": "settings", "tint": "accentBlue" },
     { "kind": "action", "id": "lock", "name": "Lock", "icon": "lock", "tint": "accentBlue" },
     { "kind": "action", "id": "sleep", "name": "Sleep", "icon": "moon", "tint": "accentIndigo" },
+    { "kind": "action", "id": "logout", "name": "Log Out", "icon": "logout", "tint": "accentPurple", "confirm": true },
     { "kind": "action", "id": "restart", "name": "Restart", "icon": "restart", "tint": "accentOrangeStrong", "confirm": true },
     { "kind": "action", "id": "shutdown", "name": "Shut Down", "icon": "power", "tint": "accentRed", "confirm": true }
 ];

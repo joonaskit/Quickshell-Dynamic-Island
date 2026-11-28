@@ -286,6 +286,7 @@ Singleton {
         case "settings": PowerService.openSettings(); break;
         case "lock": PowerService.lock(); break;
         case "sleep": PowerService.sleep(); break;
+        case "logout": PowerService.logout(); break;
         case "restart": PowerService.restart(); break;
         case "shutdown": PowerService.shutdown(); break;
         }

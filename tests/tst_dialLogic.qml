@@ -300,7 +300,7 @@ TestCase {
     }
 
     function test_onlyRestartAndShutDownConfirm() {
-        compare(Dial.POWER_ACTIONS.filter(a => a.confirm).map(a => a.id), ["restart", "shutdown"]);
+        compare(Dial.POWER_ACTIONS.filter(a => a.confirm).map(a => a.id), ["logout", "restart", "shutdown"]);
     }
 
     function test_profileIndexFallsBackToBalanced() {

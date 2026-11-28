@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "lockCommand.js" as LockCommand
+import "logoutCommand.js" as LogoutCommand
 
 Singleton {
     id: root
@@ -21,6 +22,9 @@ Singleton {
             onStreamFinished: root.lockers = LockCommand.parseFound(text)
         }
     }
+
+    readonly property var logoutCommand: LogoutCommand.logoutCommand(CompositorService.name,
+        Quickshell.env("XDG_SESSION_ID") || "", Quickshell.env("USER") || "")
 
     Process {
         id: sleepProc
@@ -52,6 +56,11 @@ Singleton {
 
     function sleep() {
         sleepProc.running = true;
+    }
+
+    // Detached: ending the session also ends the shell, which must not take the command with it
+    function logout() {
+        Quickshell.execDetached(root.logoutCommand);
     }
 
     function restart() {
