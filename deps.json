@@ -27,6 +27,24 @@
       "note": "Not packaged by every distro. See https://quickshell.org for other ways to install it"
     },
     {
+      "id": "qt5compat",
+      "name": "Qt 5 Compatibility (QML)",
+      "severity": "required",
+      "check": {
+        "type": "qml",
+        "module": "Qt5Compat.GraphicalEffects"
+      },
+      "features": [
+        "The shell itself (the island's glow effects use Qt5Compat.GraphicalEffects)"
+      ],
+      "packages": {
+        "arch": "qt6-5compat",
+        "fedora": "qt6-qt5compat",
+        "opensuse": "qt6-qt5compat-imports",
+        "debian": "qml6-module-qt5compat-graphicaleffects"
+      }
+    },
+    {
       "id": "wayland",
       "name": "Wayland session",
       "severity": "required",
