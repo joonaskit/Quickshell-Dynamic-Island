@@ -14,8 +14,10 @@ import check_deps  # noqa: E402
 
 
 class FakeProbe:
-    def __init__(self, commands=(), modules=(), session="wayland", names=None, units=(), sockets=(), desktop="kde"):
+    def __init__(self, commands=(), modules=(), session="wayland", names=None, units=(), sockets=(), desktop="kde",
+                 qml_modules=()):
         self.commands = set(commands)
+        self.qml_modules = set(qml_modules)
         self.current_desktop = desktop
         self.modules = set(modules)
         self.session = session
@@ -28,6 +30,9 @@ class FakeProbe:
 
     def has_module(self, name):
         return name in self.modules
+
+    def has_qml_module(self, name):
+        return name in self.qml_modules
 
     def session_type(self):
         return self.session
@@ -120,6 +125,11 @@ class CheckStatusTest(unittest.TestCase):
         self.assertEqual(check_deps.check_status(check, FakeProbe(modules=["dbus"])), "found")
         self.assertEqual(check_deps.check_status(check, FakeProbe()), "missing")
 
+    def test_qml_module(self):
+        check = {"type": "qml", "module": "Qt5Compat.GraphicalEffects"}
+        self.assertEqual(check_deps.check_status(check, FakeProbe(qml_modules=["Qt5Compat.GraphicalEffects"])), "found")
+        self.assertEqual(check_deps.check_status(check, FakeProbe()), "missing")
+
     def test_session(self):
         check = {"type": "session", "value": "wayland"}
         self.assertEqual(check_deps.check_status(check, FakeProbe(session="wayland")), "found")
@@ -184,6 +194,22 @@ class ProbeSocketTest(unittest.TestCase):
     def test_file_with_nothing_listening(self):
         self.bind()
         self.assertFalse(check_deps.Probe().has_socket("pipewire-0"))
+
+
+class ProbeQmlModuleTest(unittest.TestCase):
+    def test_qmldir_in_an_import_path(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "Qt5Compat", "GraphicalEffects"))
+            open(os.path.join(root, "Qt5Compat", "GraphicalEffects", "qmldir"), "w").close()
+            with mock.patch.object(check_deps, "qml_import_dirs", return_value=[root]):
+                probe = check_deps.Probe()
+                self.assertTrue(probe.has_qml_module("Qt5Compat.GraphicalEffects"))
+                self.assertFalse(probe.has_qml_module("Qt5Compat.Other"))
+
+    def test_import_path_variables_come_first(self):
+        dirs = check_deps.qml_import_dirs({"QML_IMPORT_PATH": "/a:/b", "QML2_IMPORT_PATH": "/c"})
+        self.assertEqual(dirs[:3], ["/a", "/b", "/c"])
+        self.assertIn("/usr/lib/qt6/qml", dirs)
 
 
 class DetectDistroTest(unittest.TestCase):

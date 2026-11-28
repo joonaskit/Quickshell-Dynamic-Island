@@ -14,6 +14,7 @@ required dependency is not found, and 2 when deps.json cannot be read.
 Uses the standard library only, so it runs before dbus-python and PyGObject
 are installed.
 """
+import glob
 import importlib.util
 import json
 import os
@@ -59,6 +60,11 @@ class Probe:
         except (ImportError, ValueError):
             return False
 
+    def has_qml_module(self, name):
+        """A qmldir for this module (e.g. "Qt5Compat.GraphicalEffects") in a QML import path."""
+        relative = os.path.join(*name.split("."), "qmldir")
+        return any(os.path.isfile(os.path.join(d, relative)) for d in qml_import_dirs(os.environ))
+
     def session_type(self):
         return os.environ.get("XDG_SESSION_TYPE", "")
 
@@ -88,6 +94,16 @@ class Probe:
         return True
 
 
+def qml_import_dirs(env):
+    """Where Qt 6 looks for QML modules: the import path variables, then the distros' install dirs
+    (Arch /usr/lib/qt6/qml, Fedora and openSUSE /usr/lib64/qt6/qml, Debian /usr/lib/<triplet>/qt6/qml)."""
+    dirs = []
+    for var in ("QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
+        dirs += [d for d in env.get(var, "").split(":") if d]
+    dirs += ["/usr/lib/qt6/qml", "/usr/lib64/qt6/qml"] + sorted(glob.glob("/usr/lib/*/qt6/qml"))
+    return dirs
+
+
 def _run(args, output=True):
     try:
         result = subprocess.run(args, capture_output=True, text=True, timeout=5)
@@ -107,6 +123,8 @@ def check_status(check, probe):
         return FOUND if any(probe.has_command(c) for c in check.get("anyOf", [])) else MISSING
     if kind == "python":
         return FOUND if probe.has_module(check["module"]) else MISSING
+    if kind == "qml":
+        return FOUND if probe.has_qml_module(check["module"]) else MISSING
     if kind == "session":
         return FOUND if probe.session_type() == check["value"] else MISSING
     if kind == "dbus":
