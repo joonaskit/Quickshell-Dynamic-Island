@@ -19,7 +19,7 @@ KDE_COMMAND = re.compile(
 # (file, command) -> how it is kept from running where it cannot work
 ALLOWED = {
     ("services/BluetoothService.qml", "kcmshell6"): "appCommand: under KDE only",
-    ("services/NetworkService.qml", "kcmshell6"): "settingsCommand: under KDE, else only when found",
+    ("services/NetworkService.qml", "kcmshell6"): "appCommand: under KDE only",
     ("services/PowerService.qml", "kcmshell6"): "hasSettings: under KDE only",
     ("services/PowerProfileService.qml", "kscreen-doctor"): "lowRefreshProblem: deps.json, KDE only",
     ("services/ScreenService.qml", "kscreen-doctor"): "refresh(): under KDE only",

@@ -134,55 +134,14 @@ Rectangle {
             visible: row.paired && row.expanded
             spacing: 4
 
-            component OptionRow: RowLayout {
-                id: option
-                property string title: ""
-                property string description: ""
-                property bool checked: false
-                signal toggled()
-
-                Layout.fillWidth: true
-                spacing: 10
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-
-                    Text {
-                        text: option.title
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 11
-                        font.weight: Font.Medium
-                        color: Theme.textPrimary
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: option.description
-                        elide: Text.ElideRight
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 10
-                        color: Theme.textSecondary
-                    }
-                }
-
-                ToggleSwitch {
-                    trackWidth: 36
-                    trackHeight: 20
-                    knobInset: 2
-                    checked: option.checked
-                    onClicked: option.toggled()
-                }
-            }
-
-            OptionRow {
+            SettingOptionRow {
                 title: "Trusted"
                 description: "Connects on its own, without asking"
                 checked: row.device.isTrusted === true
                 onToggled: BluetoothService.setTrusted(row.device.mac, !checked)
             }
 
-            OptionRow {
+            SettingOptionRow {
                 title: "Blocked"
                 description: "Refuses every connection from this device"
                 checked: row.device.isBlocked === true

@@ -100,8 +100,12 @@ TopBarDiagram 1.0 island/settings/TopBarDiagram.qml
 IslandSettings 1.0 island/settings/IslandSettings.qml
 DockSettings 1.0 island/settings/DockSettings.qml
 LauncherSettings 1.0 island/settings/LauncherSettings.qml
+NetworkSettings 1.0 island/settings/NetworkSettings.qml
+NetworkConnectionRow 1.0 island/settings/NetworkConnectionRow.qml
+NetworkIpEditor 1.0 island/settings/NetworkIpEditor.qml
 BluetoothSettings 1.0 island/settings/BluetoothSettings.qml
 BluetoothDeviceRow 1.0 island/settings/BluetoothDeviceRow.qml
+SettingOptionRow 1.0 island/settings/SettingOptionRow.qml
 PowerSettings 1.0 island/settings/PowerSettings.qml
 ShortcutsSettings 1.0 island/settings/ShortcutsSettings.qml
 NiriShortcutsSettings 1.0 island/settings/NiriShortcutsSettings.qml
