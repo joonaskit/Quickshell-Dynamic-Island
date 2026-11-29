@@ -42,4 +42,45 @@ TestCase {
         compare(list.map(d => d.icon), ["headphones", "bluetooth"]);
         compare(list.map(d => d.battery), [0.6, -1]);
     }
+
+    function test_iconFromBluez() {
+        compare(BluetoothDevices.iconFor("Pixel 8", "phone"), "phone");
+        compare(BluetoothDevices.iconFor("Speaker", "audio-headset"), "headphones");
+        compare(BluetoothDevices.iconFor("Speaker", "audio-card"), "headphones");
+        compare(BluetoothDevices.iconFor("Pad", "input-gaming"), "gamepad");
+        compare(BluetoothDevices.iconFor("Laptop", "computer"), "desktop");
+        compare(BluetoothDevices.iconFor("Galaxy Buds", ""), "headphones");
+        compare(BluetoothDevices.iconFor("MX Keys", "input-keyboard"), "bluetooth");
+    }
+
+    function test_entryState() {
+        let d = BluetoothDevices.pairedList([
+            { "address": "A", "name": "Mouse", "paired": true, "trusted": true, "blocked": false, "pairing": false, "state": 3 }
+        ])[0];
+        compare(d.isConnecting, true);
+        compare(d.isTrusted, true);
+        compare(d.isBlocked, false);
+        compare(d.isPairing, false);
+    }
+
+    function test_discoveredOnlyUnpairedWithNames() {
+        let list = BluetoothDevices.discoveredList([
+            { "address": "A", "name": "Zed Speaker", "paired": false },
+            { "address": "B", "name": "Mouse", "paired": true },
+            { "address": "C", "name": "", "deviceName": "", "paired": false },
+            { "address": "AA:BB:CC:DD:EE:FF", "name": "AA-BB-CC-DD-EE-FF", "paired": false },
+            { "address": "D", "name": "", "deviceName": "Headphones", "paired": false }
+        ]);
+        compare(list.map(d => d.mac), ["D", "A"]);
+        compare(BluetoothDevices.discoveredList(null), []);
+    }
+
+    function test_statusText() {
+        let base = { "isPairing": false, "isConnecting": false, "isBlocked": false, "isConnected": false, "battery": -1 };
+        compare(BluetoothDevices.statusText(base), "Not connected");
+        compare(BluetoothDevices.statusText(Object.assign({}, base, { "isConnected": true, "battery": 0.8 })), "Connected · 80% battery");
+        compare(BluetoothDevices.statusText(Object.assign({}, base, { "isBlocked": true })), "Blocked");
+        compare(BluetoothDevices.statusText(Object.assign({}, base, { "isConnecting": true })), "Connecting…");
+        compare(BluetoothDevices.statusText(Object.assign({}, base, { "isPairing": true, "isConnecting": true })), "Pairing…");
+    }
 }
