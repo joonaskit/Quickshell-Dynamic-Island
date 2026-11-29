@@ -105,6 +105,7 @@ NetworkConnectionRow 1.0 island/settings/NetworkConnectionRow.qml
 NetworkIpEditor 1.0 island/settings/NetworkIpEditor.qml
 BluetoothSettings 1.0 island/settings/BluetoothSettings.qml
 BluetoothDeviceRow 1.0 island/settings/BluetoothDeviceRow.qml
+BluetoothPairingRow 1.0 island/settings/BluetoothPairingRow.qml
 SettingOptionRow 1.0 island/settings/SettingOptionRow.qml
 PowerSettings 1.0 island/settings/PowerSettings.qml
 ShortcutsSettings 1.0 island/settings/ShortcutsSettings.qml

@@ -138,7 +138,8 @@
         "Window tracking for the dock and the active-app pill",
         "Activities API for other apps",
         "File copy progress from KDE apps",
-        "Live updates for the KDE Connect and GameMode widgets"
+        "Live updates for the KDE Connect and GameMode widgets",
+        "Pairing Bluetooth devices that ask for a code, outside KDE"
       ],
       "packages": {
         "arch": "python-dbus",
@@ -160,7 +161,8 @@
         "Activities API for other apps",
         "File copy progress from KDE apps",
         "Live updates for the KDE Connect and GameMode widgets",
-        "The dock's Downloads stack"
+        "The dock's Downloads stack",
+        "Pairing Bluetooth devices that ask for a code, outside KDE"
       ],
       "packages": {
         "arch": "python-gobject",
@@ -400,7 +402,7 @@
         ]
       },
       "features": [
-        "Bluetooth popup"
+        "Bluetooth popup and settings"
       ],
       "packages": {
         "arch": "bluez",

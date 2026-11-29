@@ -2,10 +2,9 @@ import "../.."
 import QtQuick
 import QtQuick.Layouts
 
-// Bluetooth: the adapter, paired devices and pairing new ones, through BluetoothService.
-// Nearby devices are looked for while the page is shown. Devices that ask for a PIN or
-// a code to be confirmed need a pairing agent, which the shell does not have yet: KDE's
-// own handles them under KDE.
+// Bluetooth: pairing requests, the adapter, paired devices and pairing new ones, through
+// BluetoothService. Nearby devices are looked for while the page is shown. Codes to
+// confirm or type come from the shell's pairing agent outside KDE, and KDE's own under KDE.
 SettingsCategory {
     id: page
 
@@ -45,6 +44,24 @@ SettingsCategory {
         font.family: Theme.fontFamily
         font.pixelSize: 11
         color: Theme.textSecondary
+    }
+
+    // Requests from the shell's pairing agent, also shown in the island
+    SettingsSection {
+        key: "pairing"
+        title: "PAIRING"
+        visible: BluetoothService.pairingRequests.length > 0 && (!SettingsSearch.active || hasMatches)
+
+        Repeater {
+            model: BluetoothService.pairingRequests
+
+            BluetoothPairingRow {
+                required property var modelData
+                required property int index
+                request: modelData
+                showDivider: index < BluetoothService.pairingRequests.length - 1
+            }
+        }
     }
 
     SettingsSection {
@@ -131,7 +148,7 @@ SettingsCategory {
 
         NoteRow {
             text: "Put a device in pairing mode to find it here."
-                  + (CompositorService.isKde ? "" : " Devices that show a code to confirm, such as phones, can't be paired here yet.")
+                  + (CompositorService.isKde || BluetoothService.agentActive ? "" : " Devices that ask for a code, such as phones, can't be paired while the pairing helper isn't running (see About, Health).")
             keywords: "pair new device add connect headphones scan search nearby"
         }
 

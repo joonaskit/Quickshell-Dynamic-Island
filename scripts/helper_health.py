@@ -23,6 +23,7 @@ LONG_RUNNING = {
     "clipboard_tracker.py": None,
     "activities_bridge.py": None,
     "kio_jobs.py": None,
+    "bluetooth_agent.py": None,
     "devices.py": "monitor",
     "gamemode.py": "watch",
     "kdeconnect.py": "watch",

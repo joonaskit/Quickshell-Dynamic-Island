@@ -4,11 +4,13 @@ The Python scripts in `scripts/` that feed data to the services, and how the she
 
 ## The scripts
 
-Among them `kwin_window_tracker.py`, `hardware_stats.py`, `devices.py`, `downloads_tracker.py`, `clipboard_tracker.py`, `shortcuts.py`, `niri_binds.py`, `niri_blur.py`, `activities_bridge.py` and `kio_jobs.py`. Some run once per request, others for as long as the shell does; `LONG_RUNNING` in `scripts/helper_health.py` names the second kind.
+Among them `kwin_window_tracker.py`, `hardware_stats.py`, `devices.py`, `downloads_tracker.py`, `clipboard_tracker.py`, `shortcuts.py`, `niri_binds.py`, `niri_blur.py`, `activities_bridge.py`, `kio_jobs.py` and `bluetooth_agent.py`. Some run once per request, others for as long as the shell does; `LONG_RUNNING` in `scripts/helper_health.py` names the second kind.
 
 `gamemode.py`, `kdeconnect.py` and `downloads_tracker.py` read once when called plainly (a popup opening, the Downloads stack's refresh), and keep running with `watch`, printing a JSON line each time the state changes. The first two run their read again on any D-Bus signal from their service, or when it appears on or leaves the bus (`scripts/dbus_watch.py`); the third on any change in the downloads folder (a Gio file monitor). Each waits for a short gap so a burst of changes gives one read, and prints nothing when the state is unchanged. They run only while their widget or the dock's Downloads item is on. Night Light runs `busctl monitor --match` on KWin's Night Light object the same way. See "Don't poll" in `CODING_STANDARDS.md`.
 
 `top_processes.py` runs only while the dial's hardware page is open (`HardwareStatsService.watchProcesses`); if the shell goes, its next write ends it, so it is not in `LONG_RUNNING`.
+
+`bluetooth_agent.py` is BlueZ's pairing agent outside KDE (under KDE, KDE's own is). It registers an `org.bluez.Agent1` on the system bus as the default agent. Each request (a code to confirm, a PIN or code to type, a code to type on the device, a device asking to pair or to use a service) shows as an island activity through the Activities API, with Pair and Cancel, and is printed for `BluetoothService`, whose Bluetooth settings tab can answer it on the helper's stdin; a PIN can only be typed there. A service request from a paired device is allowed without asking, as KDE's agent does, and a request with no answer is cancelled after 55 seconds, before BlueZ gives up. If the island does not show activities, a request opens the settings tab instead. The logic is in `bluetooth_agent_core.py` (`tests/test_bluetooth_agent_core.py`); `tests/test_bluetooth_agent_sandbox.py` runs it against a fake BlueZ (`tests/fake_bluez.py`) on the sandbox bus, which `ISLAND_AGENT_BLUEZ_BUS=session` makes it use in place of the system bus.
 
 `scripts/kwin_script.js` runs inside KWin. `kwin_window_tracker.py` loads it from its own directory, and is only started under KDE (`CompositorService.isKde`).
 
