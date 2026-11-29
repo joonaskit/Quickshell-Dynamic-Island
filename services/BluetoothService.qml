@@ -16,19 +16,23 @@ Singleton {
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     readonly property bool isAvailable: root.adapter !== null
     readonly property bool isEnabled: root.adapter ? root.adapter.enabled : false
+    readonly property string adapterName: root.adapter ? root.adapter.name : ""
+    readonly property bool isDiscoverable: root.adapter ? root.adapter.discoverable : false
+    readonly property bool isDiscovering: root.adapter ? root.adapter.discovering : false
     readonly property var pairedDevices: BluetoothDevices.pairedList(Bluetooth.devices.values)
+    readonly property var discoveredDevices: BluetoothDevices.discoveredList(Bluetooth.devices.values)
     readonly property var connectedDevices: root.pairedDevices.filter(d => d.isConnected)
     readonly property bool isConnected: root.connectedDevices.length > 0
     readonly property string connectingMac: {
-        let d = Bluetooth.devices.values.find(d => d.state === BluetoothDeviceState.Connecting);
-        return d ? d.address : "";
+        let d = root.pairedDevices.find(d => d.isConnecting);
+        return d ? d.mac : "";
     }
 
-    // The settings app the popup's footer opens: KDE's module under KDE, else the
-    // first of blueman-manager or overskride found. Empty when there is none; the
-    // footer is hidden then.
-    property var settingsCommand: CompositorService.isKde ? ["kcmshell6", "kcm_bluetooth"] : []
-    readonly property bool hasSettings: root.settingsCommand.length > 0
+    // Another Bluetooth app, linked from the settings page for what it does not cover:
+    // KDE's module under KDE, else the first of blueman-manager or overskride found.
+    // Empty when there is none.
+    property var appCommand: CompositorService.isKde ? ["kcmshell6", "kcm_bluetooth"] : []
+    readonly property bool hasApp: root.appCommand.length > 0
 
     Process {
         running: !CompositorService.isKde
@@ -36,9 +40,54 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 let found = text.trim();
-                if (found !== "") root.settingsCommand = found.split(" ");
+                if (found !== "") root.appCommand = found.split(" ");
             }
         }
+    }
+
+    // Settings pages that want nearby devices listed. Discovery runs while there is one
+    // and Bluetooth is on, and stops when the last one goes, unless another app started it.
+    property int scanRequests: 0
+    property bool startedDiscovery: false
+
+    function requestScan(on) {
+        root.scanRequests = Math.max(0, root.scanRequests + (on ? 1 : -1));
+    }
+
+    function applyDiscovery() {
+        if (!root.adapter || !root.adapter.enabled) {
+            root.startedDiscovery = false;
+            return;
+        }
+        let want = root.scanRequests > 0;
+        if (want && !root.adapter.discovering) {
+            root.adapter.discovering = true;
+            root.startedDiscovery = true;
+        } else if (!want && root.startedDiscovery) {
+            root.adapter.discovering = false;
+            root.startedDiscovery = false;
+        }
+    }
+
+    onScanRequestsChanged: root.applyDiscovery()
+    onIsEnabledChanged: root.applyDiscovery()
+
+    // Devices paired from the settings page, connected once BlueZ reports them paired
+    property var connectAfterPair: []
+
+    onPairedDevicesChanged: {
+        if (root.connectAfterPair.length === 0) return;
+        let waiting = [];
+        for (let mac of root.connectAfterPair) {
+            let d = root.device(mac);
+            if (d && d.paired) {
+                d.trusted = true;
+                d.connect();
+            } else if (d) {
+                waiting.push(mac);
+            }
+        }
+        root.connectAfterPair = waiting;
     }
 
     function device(mac) {
@@ -49,6 +98,10 @@ Singleton {
         if (root.adapter) root.adapter.enabled = !root.adapter.enabled;
     }
 
+    function setDiscoverable(on) {
+        if (root.adapter) root.adapter.discoverable = on;
+    }
+
     function toggleConnection(mac, isCurrentlyConnected) {
         let d = root.device(mac);
         if (!d) return;
@@ -56,7 +109,42 @@ Singleton {
         else d.connect();
     }
 
-    function openSettings() {
-        if (root.hasSettings) Quickshell.execDetached(root.settingsCommand);
+    // Pairs a nearby device, then trusts and connects it
+    function pair(mac) {
+        let d = root.device(mac);
+        if (!d) return;
+        if (root.connectAfterPair.indexOf(mac) < 0) root.connectAfterPair = root.connectAfterPair.concat([mac]);
+        d.pair();
+    }
+
+    function cancelPair(mac) {
+        let d = root.device(mac);
+        root.connectAfterPair = root.connectAfterPair.filter(m => m !== mac);
+        if (d) d.cancelPair();
+    }
+
+    function setTrusted(mac, on) {
+        let d = root.device(mac);
+        if (d) d.trusted = on;
+    }
+
+    function setBlocked(mac, on) {
+        let d = root.device(mac);
+        if (d) d.blocked = on;
+    }
+
+    // Removes the pairing; the device has to be paired again to connect
+    function forget(mac) {
+        let d = root.device(mac);
+        if (d) d.forget();
+    }
+
+    // The settings window's Bluetooth tab, at a section by its key if given
+    function openSettings(section) {
+        SettingsService.requestOpenSettings("Bluetooth", section || "");
+    }
+
+    function openApp() {
+        if (root.hasApp) Quickshell.execDetached(root.appCommand);
     }
 }

@@ -42,6 +42,7 @@ The search box shows every row whose title, description or `keywords` holds all 
 - **Top bar**: a sketch of the bar whose parts link to their sections (`TopBarDiagram.qml`), under niri a button for niri's defaults (see `NIRI.md`), when the full-width bar shows and hiding it, the side pills, the status icons and the optional icons.
 - **Island**: what the compact island shows, the expanded island cards and the clock.
 - **Dock** and **Launcher**.
+- **Bluetooth**: the adapter (on/off, discoverable), paired devices (connect, trust, block, forget) and pairing nearby ones (`BluetoothSettings.qml`, one `BluetoothDeviceRow.qml` per device), through `BluetoothService`. Nearby devices are looked for while the page is shown (`BluetoothService.requestScan`), and a device paired here is trusted and connected. The gear in the Bluetooth popup and the dial's Bluetooth Settings tile open it (`BluetoothService.openSettings`). It links to KDE's Bluetooth module, Blueman or Overskride when one is there (`BluetoothService.appCommand`). Devices that ask for a PIN or a code to be confirmed need a pairing agent, which the shell does not have yet; KDE's own handles them under KDE.
 - **Power**: battery behaviour, such as 60 Hz on battery.
 - **Shortcuts**: KDE's global shortcuts, or under niri the shell's commands bound in niri's config, with a link to niri-settings for niri's other binds (`NiriShortcutsSettings.qml`, see `NIRI.md`).
 - **About**.
