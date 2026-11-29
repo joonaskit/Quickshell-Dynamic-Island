@@ -139,6 +139,94 @@ Singleton {
         if (d) d.forget();
     }
 
+    // ---- Pairing agent ----
+    // Outside KDE, scripts/bluetooth_agent.py answers BlueZ's pairing requests (codes to
+    // confirm or type), shows each as an island activity and reports it here, so the
+    // settings tab can answer it too. Under KDE, KDE's own agent does this.
+
+    // "active" (BlueZ's agent), "waiting" (BlueZ is not running) or "" when not running
+    property string agentState: ""
+    readonly property bool agentActive: root.agentState === "active"
+    // Requests waiting for an answer or showing a code: { id, kind, mac, name, code }
+    property var pairingRequests: []
+    // Why the last typed answer was refused, by request id
+    property var pairingErrors: ({})
+
+    // Whether the island shows activities; if not, a request opens the settings tab instead
+    readonly property bool activitiesShown: ActivityService.bridgeRunning
+        && (SettingsService.showActivitiesInPill || SettingsService.isWidgetEnabled("activities"))
+
+    onAgentStateChanged: HelperService.setStatus("btagent", { note: root.agentState === "waiting" ? "Waiting for BlueZ" : "" })
+
+    function handleAgentLine(line) {
+        let t = line.trim();
+        if (t.length === 0) return;
+        try {
+            let data = JSON.parse(t);
+            if (data.type === "status") {
+                root.agentState = data.state;
+            } else if (data.type === "request") {
+                root.pairingRequests = root.pairingRequests.filter(r => r.id !== data.id).concat([data]);
+                if (!root.activitiesShown) root.openSettings("pairing");
+            } else if (data.type === "done") {
+                root.pairingRequests = root.pairingRequests.filter(r => r.id !== data.id);
+                root.setPairingError(data.id, undefined);
+            } else if (data.type === "error") {
+                root.setPairingError(data.id, data.message);
+            } else if (data.type === "open") {
+                root.openSettings("pairing");
+            }
+        } catch (e) {
+            console.warn("[BluetoothService] Error parsing agent output:", e);
+        }
+    }
+
+    function setPairingError(id, message) {
+        let m = Object.assign({}, root.pairingErrors);
+        if (message === undefined) delete m[id];
+        else m[id] = message;
+        root.pairingErrors = m;
+    }
+
+    // Answers a request: yes, with the PIN or code for one that asks for it typed
+    function acceptPairing(id, value) {
+        root.setPairingError(id, undefined);
+        root.sendAgent({ "cmd": "accept", "id": id, "value": value === undefined ? null : String(value) });
+    }
+
+    function rejectPairing(id) {
+        root.sendAgent({ "cmd": "reject", "id": id });
+    }
+
+    function sendAgent(command) {
+        if (agentProc.running) agentProc.write(JSON.stringify(command) + "\n");
+    }
+
+    HelperProcess {
+        id: agentProc
+        helperId: "btagent"
+        helperName: "Bluetooth pairing"
+        restartDelay: 2000
+        wanted: !CompositorService.isKde && !DepsService.noneUsable(["python-dbus"]) && !DepsService.noneUsable(["python-gobject"])
+        command: ["python3", "-u", Quickshell.shellDir + "/scripts/bluetooth_agent.py"]
+        stdinEnabled: true
+
+        onRunningChanged: {
+            if (running) return;
+            root.agentState = "";
+            root.pairingRequests = [];
+            root.pairingErrors = {};
+        }
+
+        stdout: SplitParser {
+            onRead: function(line) { root.handleAgentLine(line); }
+        }
+
+        stderr: SplitParser {
+            onRead: function(line) { console.warn("[BluetoothService]", line); }
+        }
+    }
+
     // The settings window's Bluetooth tab, at a section by its key if given
     function openSettings(section) {
         SettingsService.requestOpenSettings("Bluetooth", section || "");
