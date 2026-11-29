@@ -3,6 +3,7 @@ import ".."
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "networkConnections.js" as NetworkConnections
 
 Singleton {
     id: root
@@ -40,7 +41,10 @@ Singleton {
     Timer {
         id: queryDelay
         interval: 300
-        onTriggered: root.queryNetwork()
+        onTriggered: {
+            root.queryNetwork();
+            if (root.connectionWatchers > 0) root.refreshConnections();
+        }
     }
 
     Component.onCompleted: root.queryNetwork()
@@ -172,21 +176,207 @@ Singleton {
         }
     }
 
-    // The settings app the popup's footer opens: KDE's module under KDE, else the
-    // first of nm-connection-editor or kcmshell6 found. Empty when there is none; the
-    // footer is hidden then.
-    property var settingsCommand: CompositorService.isKde ? ["kcmshell6", "kcm_networkmanagement"] : []
-    readonly property bool hasSettings: root.settingsCommand.length > 0
+    // Another network settings app, linked from the settings page for what it does not
+    // cover (enterprise Wi-Fi, VPNs): KDE's module under KDE, else nm-connection-editor
+    // when it is found. Empty when there is none.
+    property var appCommand: CompositorService.isKde ? ["kcmshell6", "kcm_networkmanagement"] : []
+    readonly property bool hasApp: root.appCommand.length > 0
 
     Process {
         running: !CompositorService.isKde
-        command: ["sh", "-c", "for c in \"$@\"; do command -v \"${c%% *}\" >/dev/null 2>&1 && { echo \"$c\"; exit 0; }; done", "sh", "nm-connection-editor", "kcmshell6 kcm_networkmanagement"]
+        command: ["sh", "-c", "command -v nm-connection-editor"]
         stdout: StdioCollector {
             onStreamFinished: {
-                let found = text.trim();
-                if (found !== "") root.settingsCommand = found.split(" ");
+                if (text.trim() !== "") root.appCommand = ["nm-connection-editor"];
             }
         }
+    }
+
+    // ---- Saved connections and devices, for the Network settings page ----
+
+    // Pages showing them. While there is one, they are read again on every change
+    // nmcli monitor reports.
+    property int connectionWatchers: 0
+    // Every saved connection (NetworkConnections.parseConnections)
+    property var connections: []
+    readonly property var savedWifi: NetworkConnections.wifiConnections(root.connections)
+    // Every network device (NetworkConnections.parseDevices)
+    property var devices: []
+    readonly property var wiredDevices: root.devices.filter(d => d.type === "ethernet")
+    readonly property string wifiAddress: {
+        let d = root.devices.find(d => d.type === "wifi" && d.state === "connected");
+        return d ? d.address : "";
+    }
+    // IP settings by connection uuid (NetworkConnections.parseIpSettings), read when asked for
+    property var ipSettings: ({})
+    // Saved Wi-Fi passwords by uuid, read only when asked to show one and dropped when hidden
+    property var passwords: ({})
+    // The last failed change by uuid, as nmcli reported it
+    property var errors: ({})
+    // uuids with a change in progress
+    property var busy: ({})
+
+    function requestConnections(on) {
+        root.connectionWatchers = Math.max(0, root.connectionWatchers + (on ? 1 : -1));
+        if (on) root.refreshConnections();
+    }
+
+    function refreshConnections() {
+        if (!connectionsProc.running) connectionsProc.running = true;
+        if (!devicesProc.running) devicesProc.running = true;
+    }
+
+    Process {
+        id: connectionsProc
+        command: ["nmcli", "-t", "-f", "NAME,UUID,TYPE,DEVICE,AUTOCONNECT,AUTOCONNECT-PRIORITY,ACTIVE", "connection", "show"]
+        stdout: StdioCollector {
+            onStreamFinished: root.connections = NetworkConnections.parseConnections(text)
+        }
+    }
+
+    Process {
+        id: devicesProc
+        command: ["nmcli", "-t", "-f", "GENERAL.DEVICE,GENERAL.TYPE,GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS", "device", "show"]
+        stdout: StdioCollector {
+            onStreamFinished: root.devices = NetworkConnections.parseDevices(text)
+        }
+    }
+
+    // Reads requests one at a time: { uuid, kind: "ip" | "password" }
+    property var readQueue: []
+
+    function queueRead(uuid, kind) {
+        root.readQueue = root.readQueue.concat([{ "uuid": uuid, "kind": kind }]);
+        root.nextRead();
+    }
+
+    function nextRead() {
+        if (readProc.running || root.readQueue.length === 0) return;
+        let req = root.readQueue[0];
+        root.readQueue = root.readQueue.slice(1);
+        readProc.request = req;
+        readProc.command = req.kind === "password"
+            ? ["nmcli", "-s", "-e", "no", "-g", "802-11-wireless-security.psk", "connection", "show", "uuid", req.uuid]
+            : ["nmcli", "-t", "-f", "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.ignore-auto-dns,ipv6.method,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS",
+               "connection", "show", "uuid", req.uuid];
+        readProc.running = true;
+    }
+
+    Process {
+        id: readProc
+        property var request: null
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let req = readProc.request;
+                if (!req) return;
+                if (req.kind === "password") {
+                    let p = Object.assign({}, root.passwords);
+                    p[req.uuid] = text.replace(/\n$/, "");
+                    root.passwords = p;
+                } else {
+                    let m = Object.assign({}, root.ipSettings);
+                    m[req.uuid] = NetworkConnections.parseIpSettings(text);
+                    root.ipSettings = m;
+                }
+            }
+        }
+        onExited: Qt.callLater(root.nextRead)
+    }
+
+    function loadIpSettings(uuid) {
+        root.queueRead(uuid, "ip");
+    }
+
+    function showPassword(uuid) {
+        root.queueRead(uuid, "password");
+    }
+
+    function hidePassword(uuid) {
+        if (root.passwords[uuid] === undefined) return;
+        let p = Object.assign({}, root.passwords);
+        delete p[uuid];
+        root.passwords = p;
+    }
+
+    // Changes, run one at a time: { uuid, steps: [args, ...] }. A failed step stops the
+    // rest and its message is kept in `errors`.
+    property var actionQueue: []
+
+    function queueAction(uuid, steps) {
+        root.setIn("busy", uuid, true);
+        root.setIn("errors", uuid, undefined);
+        root.actionQueue = root.actionQueue.concat([{ "uuid": uuid, "steps": steps }]);
+        root.nextAction();
+    }
+
+    function nextAction() {
+        if (actionProc.running || root.actionQueue.length === 0) return;
+        let action = root.actionQueue[0];
+        root.actionQueue = root.actionQueue.slice(1);
+        actionProc.action = action;
+        actionProc.command = NetworkConnections.stepsCommand(action.steps);
+        actionProc.running = true;
+    }
+
+    Process {
+        id: actionProc
+        property var action: null
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let action = actionProc.action;
+                if (!action) return;
+                let result = NetworkConnections.parseStepsResult(text);
+                root.setIn("busy", action.uuid, undefined);
+                if (!result.ok) root.setIn("errors", action.uuid, result.message);
+                root.refreshConnections();
+                if (root.ipSettings[action.uuid] !== undefined) root.loadIpSettings(action.uuid);
+            }
+        }
+        onExited: Qt.callLater(root.nextAction)
+    }
+
+    // Sets or (with undefined) removes a key in one of the maps above, so bindings update
+    function setIn(mapName, key, value) {
+        let m = Object.assign({}, root[mapName]);
+        if (value === undefined) delete m[key];
+        else m[key] = value;
+        root[mapName] = m;
+    }
+
+    function activate(uuid) {
+        root.queueAction(uuid, [["nmcli", "connection", "up", "uuid", uuid]]);
+    }
+
+    function deactivate(uuid) {
+        root.queueAction(uuid, [["nmcli", "connection", "down", "uuid", uuid]]);
+    }
+
+    function forget(uuid) {
+        root.hidePassword(uuid);
+        root.queueAction(uuid, [["nmcli", "connection", "delete", "uuid", uuid]]);
+    }
+
+    function setAutoconnect(uuid, on) {
+        root.queueAction(uuid, [["nmcli", "connection", "modify", "uuid", uuid, "connection.autoconnect", on ? "yes" : "no"]]);
+    }
+
+    // Moves a saved Wi-Fi network up (-1) or down (1) in the order it is joined in
+    function moveWifi(index, delta) {
+        let changes = NetworkConnections.movePriorities(root.savedWifi, index, delta);
+        if (changes.length === 0) return;
+        root.queueAction(root.savedWifi[index].uuid, changes.map(c =>
+            ["nmcli", "connection", "modify", "uuid", c.uuid, "connection.autoconnect-priority", String(c.priority)]));
+    }
+
+    // Saves IP settings (see NetworkConnections.ipModifyArgs) and, for a connection in use,
+    // activates it again so they apply. Returns an error message, or "" when it was started.
+    function applyIpSettings(uuid, settings, isActive) {
+        let r = NetworkConnections.ipModifyArgs(uuid, settings);
+        if (r.error) return r.error;
+        let steps = [r.args];
+        if (isActive) steps.push(["nmcli", "connection", "up", "uuid", uuid]);
+        root.queueAction(uuid, steps);
+        return "";
     }
 
     function queryNetwork() {
@@ -214,19 +404,25 @@ Singleton {
         return root.savedSsids.indexOf(targetSsid) >= 0;
     }
 
-    // Connects to a network, with `password` for one that is not saved yet
-    function connectTo(targetSsid, password) {
+    // Connects to a network, with `password` for one that is not saved yet. `hidden` joins
+    // a network that does not broadcast its name.
+    function connectTo(targetSsid, password, hidden) {
         if (connectProc.running) return;
         root.connectingSsid = targetSsid;
         root.failedSsid = "";
         root.pendingPassword = password || "";
-        connectProc.command = password
-            ? ["nmcli", "--ask", "dev", "wifi", "connect", targetSsid]
-            : ["nmcli", "dev", "wifi", "connect", targetSsid];
+        let cmd = password ? ["nmcli", "--ask", "dev", "wifi", "connect", targetSsid] : ["nmcli", "dev", "wifi", "connect", targetSsid];
+        if (hidden) cmd.push("hidden", "yes");
+        connectProc.command = cmd;
         connectProc.running = true;
     }
 
-    function openSettings() {
-        if (root.hasSettings) Quickshell.execDetached(root.settingsCommand);
+    // The settings window's Network tab, at a section by its key if given
+    function openSettings(section) {
+        SettingsService.requestOpenSettings("Network", section || "");
+    }
+
+    function openApp() {
+        if (root.hasApp) Quickshell.execDetached(root.appCommand);
     }
 }
