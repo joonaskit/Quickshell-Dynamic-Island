@@ -47,7 +47,7 @@ PanelWindow {
     readonly property bool shown: SettingsService.windowOpen && isThisScreenActive
     visible: shown || (content !== null && content.opacity > 0.01)
 
-    readonly property var tabs: ["Appearance", "Top bar", "Island", "Dock", "Launcher", "Network", "Bluetooth", "Power", "Shortcuts", "About"]
+    readonly property var tabs: ["Appearance", "Top bar", "Island", "Dock", "Launcher", "Default apps", "Network", "Bluetooth", "Power", "Shortcuts", "About"]
     property int currentTab: 0
 
     // Section key to scroll to once the requested tab is laid out
@@ -149,11 +149,11 @@ PanelWindow {
                 Component.onCompleted: Qt.callLater(() => card.ready = true)
 
                 readonly property bool hasSearchResults: appearanceSettings.hasMatches || topBarSettings.hasMatches || islandSettings.hasMatches
-                                                         || dockSettings.hasMatches || launcherSettings.hasMatches || networkSettings.hasMatches || bluetoothSettings.hasMatches || powerSettings.hasMatches
+                                                         || dockSettings.hasMatches || launcherSettings.hasMatches || defaultAppsSettings.hasMatches || networkSettings.hasMatches || bluetoothSettings.hasMatches || powerSettings.hasMatches
                                                          || (CompositorService.isNiri ? niriShortcutsSettings.hasMatches : shortcutsSettings.hasMatches)
 
                 // The Shortcuts tab edits KDE's global shortcuts, or niri's binds under niri
-                readonly property var pages: [appearanceSettings, topBarSettings, islandSettings, dockSettings, launcherSettings, networkSettings, bluetoothSettings, powerSettings,
+                readonly property var pages: [appearanceSettings, topBarSettings, islandSettings, dockSettings, launcherSettings, defaultAppsSettings, networkSettings, bluetoothSettings, powerSettings,
                                               CompositorService.isNiri ? niriShortcutsSettings : shortcutsSettings, aboutSettings]
 
                 // Scrolls the current page to its SettingsSection with this key and highlights it
@@ -461,35 +461,40 @@ PanelWindow {
                                         title: window.tabs[4]
                                         visible: SettingsSearch.active ? hasMatches : window.currentTab === 4
                                     }
-                                    NetworkSettings {
-                                        id: networkSettings
+                                    DefaultAppsSettings {
+                                        id: defaultAppsSettings
                                         title: window.tabs[5]
                                         visible: SettingsSearch.active ? hasMatches : window.currentTab === 5
                                     }
-                                    BluetoothSettings {
-                                        id: bluetoothSettings
+                                    NetworkSettings {
+                                        id: networkSettings
                                         title: window.tabs[6]
                                         visible: SettingsSearch.active ? hasMatches : window.currentTab === 6
                                     }
-                                    PowerSettings {
-                                        id: powerSettings
+                                    BluetoothSettings {
+                                        id: bluetoothSettings
                                         title: window.tabs[7]
                                         visible: SettingsSearch.active ? hasMatches : window.currentTab === 7
                                     }
+                                    PowerSettings {
+                                        id: powerSettings
+                                        title: window.tabs[8]
+                                        visible: SettingsSearch.active ? hasMatches : window.currentTab === 8
+                                    }
                                     ShortcutsSettings {
                                         id: shortcutsSettings
-                                        title: window.tabs[8]
-                                        visible: !CompositorService.isNiri && (SettingsSearch.active ? hasMatches : window.currentTab === 8)
+                                        title: window.tabs[9]
+                                        visible: !CompositorService.isNiri && (SettingsSearch.active ? hasMatches : window.currentTab === 9)
                                     }
                                     NiriShortcutsSettings {
                                         id: niriShortcutsSettings
-                                        title: window.tabs[8]
-                                        visible: CompositorService.isNiri && (SettingsSearch.active ? hasMatches : window.currentTab === 8)
+                                        title: window.tabs[9]
+                                        visible: CompositorService.isNiri && (SettingsSearch.active ? hasMatches : window.currentTab === 9)
                                     }
                                     AboutSettings {
                                         id: aboutSettings
-                                        title: window.tabs[9]
-                                        visible: !SettingsSearch.active && window.currentTab === 9
+                                        title: window.tabs[10]
+                                        visible: !SettingsSearch.active && window.currentTab === 10
                                     }
 
                                     // Empty search result
