@@ -6,6 +6,7 @@ singleton NiriService 1.0 services/NiriService.qml
 singleton WindowService 1.0 services/WindowService.qml
 singleton NetworkService 1.0 services/NetworkService.qml
 singleton BluetoothService 1.0 services/BluetoothService.qml
+singleton DefaultAppsService 1.0 services/DefaultAppsService.qml
 singleton PowerService 1.0 services/PowerService.qml
 singleton CaffeineService 1.0 services/CaffeineService.qml
 singleton ClipboardService 1.0 services/ClipboardService.qml
@@ -106,6 +107,8 @@ NetworkIpEditor 1.0 island/settings/NetworkIpEditor.qml
 BluetoothSettings 1.0 island/settings/BluetoothSettings.qml
 BluetoothDeviceRow 1.0 island/settings/BluetoothDeviceRow.qml
 BluetoothPairingRow 1.0 island/settings/BluetoothPairingRow.qml
+DefaultAppsSettings 1.0 island/settings/DefaultAppsSettings.qml
+DefaultAppRow 1.0 island/settings/DefaultAppRow.qml
 SettingOptionRow 1.0 island/settings/SettingOptionRow.qml
 PowerSettings 1.0 island/settings/PowerSettings.qml
 ShortcutsSettings 1.0 island/settings/ShortcutsSettings.qml
